@@ -6,6 +6,8 @@ import {
   importBackup,
   type ImportMode,
 } from '@/infrastructure/backupRepository';
+import { isWakeLockSupported } from '@/infrastructure/wakeLock';
+import { useFocusModeStore } from '@/state/useFocusModeStore';
 import { useTimerStore } from '@/state/useTimerStore';
 
 interface PendingImport {
@@ -24,6 +26,9 @@ export function SettingsPage() {
   const [message, setMessage] = useState<StatusMessage | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const wakeLockSupported = isWakeLockSupported();
+  const wakeLockEnabled = useFocusModeStore((s) => s.wakeLockEnabled);
+  const setWakeLockEnabled = useFocusModeStore((s) => s.setWakeLockEnabled);
 
   async function handleExport() {
     setBusy(true);
@@ -233,6 +238,67 @@ export function SettingsPage() {
             )}
           </div>
         )}
+      </article>
+
+      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+        <div className="flex items-start gap-3">
+          <span
+            className="material-symbols-outlined text-2xl text-primary"
+            aria-hidden="true"
+          >
+            center_focus_strong
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-headline text-xl font-semibold text-on-surface">
+              Lectura sin distracciones
+            </h2>
+            <p className="max-w-2xl text-sm text-on-surface-variant">
+              El modo enfoque oculta la navegación mientras lees y se activa
+              desde el temporizador. Mientras está activo y la cuenta atrás
+              corre, BookTime puede mantener la pantalla encendida.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant pt-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-on-surface">
+              Mantener la pantalla encendida
+            </span>
+            <span className="text-xs text-on-surface-variant">
+              {wakeLockSupported
+                ? 'Se libera al pausar, terminar o salir del modo enfoque.'
+                : 'No disponible en este navegador.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={wakeLockEnabled}
+            aria-label="Mantener la pantalla encendida"
+            disabled={!wakeLockSupported}
+            onClick={() => setWakeLockEnabled(!wakeLockEnabled)}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors duration-150 disabled:opacity-60 ${
+              wakeLockSupported && wakeLockEnabled
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'border border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container'
+            }`}
+          >
+            <span
+              className="material-symbols-outlined text-base"
+              aria-hidden="true"
+            >
+              {wakeLockSupported && wakeLockEnabled ? 'light_mode' : 'bedtime'}
+            </span>
+            <span>
+              {!wakeLockSupported
+                ? 'No disponible'
+                : wakeLockEnabled
+                  ? 'Activado'
+                  : 'Desactivado'}
+            </span>
+          </button>
+        </div>
       </article>
     </section>
   );
