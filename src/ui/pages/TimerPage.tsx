@@ -24,10 +24,19 @@ import {
   saveSoundPreference,
   unlockAudioContext,
 } from '@/infrastructure/soundAlert';
+import {
+  getNotificationPermission,
+  readNotificationPreference,
+  requestNotificationPermission,
+  saveNotificationPreference,
+  showSessionCompleteNotification,
+  type NotificationPermissionState,
+} from '@/infrastructure/systemNotification';
 import { useFocusModeStore } from '@/state/useFocusModeStore';
 import { useTimerStore } from '@/state/useTimerStore';
 import { AtmosphereSwitcher } from '@/ui/components/AtmosphereSwitcher';
 import { useScreenWakeLock } from '@/ui/hooks/useScreenWakeLock';
+import { useTabTitle } from '@/ui/hooks/useTabTitle';
 
 const FREE_PRESETS = [15, 25, 30, 45, 60] as const;
 const RING_RADIUS = 108;
@@ -56,6 +65,13 @@ export function TimerPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lastResult, setLastResult] = useState<RecordSessionResult | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(() => readSoundPreference());
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>(() => getNotificationPermission());
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() =>
+    readNotificationPreference(),
+  );
+  const notificationsActive =
+    notificationsEnabled && notificationPermission === 'granted';
   const autoFinishingRef = useRef(false);
   const wakeLockState = useScreenWakeLock(
     snapshot.status,
@@ -72,6 +88,29 @@ export function TimerPage() {
       playCompletionChime();
     }
   }
+
+  function toggleSystemNotifications() {
+    if (notificationsActive) {
+      setNotificationsEnabled(false);
+      saveNotificationPreference(false);
+      return;
+    }
+    // Request synchronously within the click gesture so the prompt is shown.
+    void requestNotificationPermission().then((permission) => {
+      const granted = permission === 'granted';
+      setNotificationPermission(permission);
+      setNotificationsEnabled(granted);
+      saveNotificationPreference(granted);
+    });
+  }
+
+  // Pick up permission changes made in the browser's site settings
+  useEffect(() => {
+    const syncPermission = () =>
+      setNotificationPermission(getNotificationPermission());
+    window.addEventListener('focus', syncPermission);
+    return () => window.removeEventListener('focus', syncPermission);
+  }, []);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -148,6 +187,7 @@ export function TimerPage() {
   const remainingSeconds = getRemainingSeconds(snapshot, nowMs);
   const progressRatio = getProgressRatio(snapshot, nowMs);
   const elapsedMinutes = getElapsedWholeMinutes(snapshot, nowMs);
+  useTabTitle(snapshot.status, remainingSeconds);
 
   const handleFinishSession = useCallback(
     async (minutesToLog: number) => {
@@ -183,6 +223,10 @@ export function TimerPage() {
       }
       markCompleted();
       const plannedMinutes = Math.max(1, Math.round(snapshot.targetSeconds / 60));
+      void showSessionCompleteNotification({
+        bookTitle: activeBook?.title,
+        minutes: plannedMinutes,
+      });
       void handleFinishSession(plannedMinutes).finally(() => {
         autoFinishingRef.current = false;
       });
@@ -192,6 +236,7 @@ export function TimerPage() {
     snapshot.targetSeconds,
     remainingSeconds,
     soundEnabled,
+    activeBook?.title,
     markCompleted,
     handleFinishSession,
   ]);
@@ -387,6 +432,43 @@ export function TimerPage() {
                 {soundEnabled ? 'notifications_active' : 'notifications_off'}
               </span>
               <span>{soundEnabled ? 'Aviso sonoro' : 'Silenciado'}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={notificationsActive}
+              onClick={toggleSystemNotifications}
+              disabled={
+                notificationPermission === 'unsupported' ||
+                notificationPermission === 'denied'
+              }
+              title={
+                notificationPermission === 'unsupported'
+                  ? 'Tu navegador no admite notificaciones del sistema'
+                  : notificationPermission === 'denied'
+                    ? 'Notificaciones bloqueadas: permítelas en los ajustes del sitio'
+                    : notificationsActive
+                      ? 'Aviso del sistema activado (click para desactivar)'
+                      : 'Recibe una notificación al terminar la sesión'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border border-outline-variant px-3.5 py-1.5 text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                notificationsActive
+                  ? 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                  : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'
+              }`}
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
+                {notificationsActive ? 'desktop_windows' : 'desktop_access_disabled'}
+              </span>
+              <span>
+                {notificationPermission === 'unsupported'
+                  ? 'Sin notificaciones'
+                  : notificationPermission === 'denied'
+                    ? 'Bloqueadas'
+                    : notificationsActive
+                      ? 'Aviso del sistema'
+                      : 'Activar aviso'}
+              </span>
             </button>
 
             <button
