@@ -24,8 +24,10 @@ import {
   saveSoundPreference,
   unlockAudioContext,
 } from '@/infrastructure/soundAlert';
+import { useFocusModeStore } from '@/state/useFocusModeStore';
 import { useTimerStore } from '@/state/useTimerStore';
 import { AtmosphereSwitcher } from '@/ui/components/AtmosphereSwitcher';
+import { useScreenWakeLock } from '@/ui/hooks/useScreenWakeLock';
 
 const FREE_PRESETS = [15, 25, 30, 45, 60] as const;
 const RING_RADIUS = 108;
@@ -46,11 +48,20 @@ export function TimerPage() {
   const resume = useTimerStore((s) => s.resume);
   const reset = useTimerStore((s) => s.reset);
   const markCompleted = useTimerStore((s) => s.markCompleted);
+  const focusMode = useFocusModeStore((s) => s.focusMode);
+  const toggleFocusMode = useFocusModeStore((s) => s.toggleFocusMode);
+  const exitFocusMode = useFocusModeStore((s) => s.exitFocusMode);
+  const wakeLockEnabled = useFocusModeStore((s) => s.wakeLockEnabled);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lastResult, setLastResult] = useState<RecordSessionResult | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(() => readSoundPreference());
   const autoFinishingRef = useRef(false);
+  const wakeLockState = useScreenWakeLock(
+    snapshot.status,
+    focusMode,
+    wakeLockEnabled,
+  );
 
   function toggleSound() {
     const next = !soundEnabled;
@@ -61,6 +72,17 @@ export function TimerPage() {
       playCompletionChime();
     }
   }
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        exitFocusMode();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, exitFocusMode]);
 
   const readingBooks = useLiveQuery(
     () => db.books.where('status').equals('reading').toArray(),
@@ -180,8 +202,36 @@ export function TimerPage() {
 
   return (
     <section className="flex flex-col gap-6">
+      {focusMode && (
+        <div className="pointer-events-none sticky top-0 z-30 -mx-4 flex justify-end bg-surface/90 px-4 py-2 backdrop-blur-sm sm:-mx-0">
+          <button
+            type="button"
+            onClick={exitFocusMode}
+            title="Salir del modo enfoque (Esc)"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-4 py-2 text-xs font-medium text-on-surface hover:bg-surface-container"
+          >
+            <span
+              className="material-symbols-outlined text-base"
+              aria-hidden="true"
+            >
+              fullscreen_exit
+            </span>
+            <span>Salir del enfoque</span>
+            <kbd className="hidden rounded border border-outline-variant px-1.5 py-0.5 font-sans text-[10px] text-on-surface-variant sm:inline">
+              Esc
+            </kbd>
+          </button>
+        </div>
+      )}
+
       {/* Header + Book switcher */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header
+        className={
+          focusMode
+            ? 'hidden'
+            : 'flex flex-wrap items-end justify-between gap-4'
+        }
+      >
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-on-surface-variant">
             Sesión de lectura · Hoy: {formatDuration(minutesToday)}
@@ -225,7 +275,7 @@ export function TimerPage() {
       </header>
 
       {/* Completion feedback banner */}
-      {lastResult && (
+      {lastResult && !focusMode && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3 text-sm"
@@ -260,11 +310,29 @@ export function TimerPage() {
       )}
 
       {/* Main grid: Timer focus card + Active book context */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div
+        className={
+          focusMode
+            ? 'mx-auto flex w-full max-w-xl flex-col gap-6'
+            : 'grid grid-cols-1 gap-6 lg:grid-cols-12'
+        }
+      >
         {/* Timer Card */}
-        <article className="flex flex-col items-center gap-6 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 sm:p-8 lg:col-span-7">
+        <article
+          className={
+            focusMode
+              ? 'flex flex-col items-center gap-6 bg-transparent'
+              : 'flex flex-col items-center gap-6 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 sm:p-8 lg:col-span-7'
+          }
+        >
           {/* Mode selector + Sound alert toggle */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          <div
+            className={
+              focusMode
+                ? 'hidden'
+                : 'flex w-full flex-wrap items-center justify-between gap-3'
+            }
+          >
             <div
               role="tablist"
               aria-label="Modo de temporizador"
@@ -320,10 +388,26 @@ export function TimerPage() {
               </span>
               <span>{soundEnabled ? 'Aviso sonoro' : 'Silenciado'}</span>
             </button>
+
+            <button
+              type="button"
+              aria-pressed={focusMode}
+              onClick={toggleFocusMode}
+              title="Modo enfoque sin distracciones"
+              className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3.5 py-1.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-container"
+            >
+              <span
+                className="material-symbols-outlined text-base"
+                aria-hidden="true"
+              >
+                center_focus_strong
+              </span>
+              <span>Modo enfoque</span>
+            </button>
           </div>
 
           {/* Free mode duration presets */}
-          {mode === 'free' && !isRunningOrPaused && (
+          {mode === 'free' && !isRunningOrPaused && !focusMode && (
             <div className="flex flex-wrap items-center justify-center gap-2">
               {FREE_PRESETS.map((mins) => (
                 <button
@@ -357,7 +441,13 @@ export function TimerPage() {
           )}
 
           {/* SVG Progress Ring */}
-          <div className="relative flex h-64 w-64 items-center justify-center">
+          <div
+            className={
+              focusMode
+                ? 'relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80'
+                : 'relative flex h-64 w-64 items-center justify-center'
+            }
+          >
             <svg
               viewBox="0 0 240 240"
               className="h-full w-full -rotate-90"
@@ -387,7 +477,13 @@ export function TimerPage() {
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-mono text-5xl font-semibold tracking-tight tabular-nums text-on-surface">
+              <span
+                className={
+                  focusMode
+                    ? 'font-mono text-6xl font-semibold tracking-tight tabular-nums text-on-surface'
+                    : 'font-mono text-5xl font-semibold tracking-tight tabular-nums text-on-surface'
+                }
+              >
                 {formatCountdown(remainingSeconds)}
               </span>
               <span className="mt-1.5 text-xs font-medium text-on-surface-variant">
@@ -401,6 +497,19 @@ export function TimerPage() {
               </span>
             </div>
           </div>
+
+          {focusMode && (
+            <div className="text-center">
+              <p className="font-headline text-xl font-semibold text-on-surface">
+                {activeBook ? activeBook.title : 'Lectura libre'}
+              </p>
+              {activeBook && (
+                <p className="text-sm text-on-surface-variant">
+                  {activeBook.author}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Primary Controls */}
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -474,10 +583,37 @@ export function TimerPage() {
               </>
             )}
           </div>
+
+          {focusMode &&
+            snapshot.status === 'running' &&
+            wakeLockState !== 'idle' && (
+              <p
+                role="status"
+                className="flex items-center gap-1.5 text-xs text-on-surface-variant"
+              >
+                <span
+                  className="material-symbols-outlined text-base"
+                  aria-hidden="true"
+                >
+                  {wakeLockState === 'held' ? 'light_mode' : 'info'}
+                </span>
+                <span>
+                  {wakeLockState === 'held'
+                    ? 'Pantalla activa'
+                    : wakeLockState === 'denied'
+                      ? 'No se pudo mantener la pantalla activa'
+                      : 'Tu navegador puede apagar la pantalla'}
+                </span>
+              </p>
+            )}
         </article>
 
         {/* Active Book & Atmosphere Side Panel */}
-        <div className="flex flex-col gap-4 lg:col-span-5">
+        <div
+          className={
+            focusMode ? 'hidden' : 'flex flex-col gap-4 lg:col-span-5'
+          }
+        >
           {activeBook ? (
             <article className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5">
               <div className="flex items-start gap-4">
