@@ -22,6 +22,22 @@ interface OpenLibraryResponse {
   docs?: OpenLibraryDoc[];
 }
 
+interface GoogleVolumeInfo {
+  title?: string;
+  subtitle?: string;
+  authors?: string[];
+  imageLinks?: { thumbnail?: string; smallThumbnail?: string };
+  categories?: string[];
+  publishedDate?: string;
+}
+
+export interface GoogleVolume {
+  id: string;
+  volumeInfo?: GoogleVolumeInfo;
+}
+
+export const MAX_RESULTS = 6;
+
 export function inferGenreFromSubjects(subjects: string[] = []): GenreId {
   const joined = subjects.join(' ').toLowerCase();
 
@@ -48,6 +64,72 @@ export function inferGenreFromSubjects(subjects: string[] = []): GenreId {
   }
 
   return 'general';
+}
+
+export function mapGoogleVolume(volume: GoogleVolume): BookSearchResult | null {
+  const info = volume.volumeInfo;
+  const title = info?.title?.trim();
+  if (!title) return null;
+
+  const subtitle = info?.subtitle?.trim();
+  const coverUrl = info?.imageLinks?.thumbnail ?? info?.imageLinks?.smallThumbnail;
+  const publishedYear = info?.publishedDate?.match(/^(\d{4})/);
+  const author = info?.authors?.[0]?.trim();
+
+  return {
+    key: `google:${volume.id}`,
+    title: subtitle ? `${title}: ${subtitle}` : title,
+    author: author || 'Autor desconocido',
+    ...(coverUrl ? { coverUrl: coverUrl.replace(/^http:\/\//i, 'https://') } : {}),
+    genre: inferGenreFromSubjects(info?.categories),
+    ...(publishedYear ? { firstPublishYear: Number(publishedYear[1]) } : {}),
+  };
+}
+
+/** Lowercases and strips accents/punctuation so editions can be matched. */
+export function normalizeForMatch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function matchKey(result: BookSearchResult): string {
+  return `${normalizeForMatch(result.title)}|${normalizeForMatch(result.author)}`;
+}
+
+/**
+ * Merges the primary catalogue with the fallback one: primary results keep
+ * their order, duplicates (same title + author) are collapsed, a missing
+ * cover is filled from the duplicate, and the list is capped at MAX_RESULTS.
+ */
+export function mergeSearchResults(
+  primary: BookSearchResult[],
+  secondary: BookSearchResult[],
+): BookSearchResult[] {
+  const merged: BookSearchResult[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const candidate of [...primary, ...secondary]) {
+    const key = matchKey(candidate);
+    const existingIndex = indexByKey.get(key);
+
+    if (existingIndex === undefined) {
+      if (merged.length >= MAX_RESULTS) continue;
+      indexByKey.set(key, merged.length);
+      merged.push(candidate);
+      continue;
+    }
+
+    const existing = merged[existingIndex];
+    if (!existing.coverUrl && candidate.coverUrl) {
+      merged[existingIndex] = { ...existing, coverUrl: candidate.coverUrl };
+    }
+  }
+
+  return merged;
 }
 
 export async function searchBooksOnline(
