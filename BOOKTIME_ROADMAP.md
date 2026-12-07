@@ -31,7 +31,7 @@ Fast, self-contained improvements that immediately elevate daily usability witho
 - [x] Manual reading session entry, edit, and deletion
 - [x] Distraction-free Focus Mode with Screen Wake Lock API
 - [x] Live `document.title` countdown + Web Notification on completion
-- [ ] Google Books API fallback in `src/infrastructure/bookSearch.ts`
+- [x] Google Books API fallback in `src/infrastructure/bookSearch.ts`
 
 ---
 
