@@ -6,6 +6,10 @@ import {
   importBackup,
   type ImportMode,
 } from '@/infrastructure/backupRepository';
+import {
+  loadGoogleBooksApiKey,
+  saveGoogleBooksApiKey,
+} from '@/infrastructure/googleBooksKey';
 import { isWakeLockSupported } from '@/infrastructure/wakeLock';
 import { useFocusModeStore } from '@/state/useFocusModeStore';
 import { useTimerStore } from '@/state/useTimerStore';
@@ -25,6 +29,10 @@ export function SettingsPage() {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [message, setMessage] = useState<StatusMessage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleKey, setGoogleKey] = useState(
+    () => loadGoogleBooksApiKey() ?? '',
+  );
+  const [keyMessage, setKeyMessage] = useState<StatusMessage | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const wakeLockSupported = isWakeLockSupported();
   const wakeLockEnabled = useFocusModeStore((s) => s.wakeLockEnabled);
@@ -99,6 +107,29 @@ export function SettingsPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleSaveKey() {
+    const saved = saveGoogleBooksApiKey(googleKey);
+    setKeyMessage(
+      saved
+        ? {
+            text: googleKey.trim()
+              ? 'Clave guardada en este navegador.'
+              : 'Clave eliminada de este navegador.',
+            error: false,
+          }
+        : {
+            text: 'No se pudo guardar la clave en el almacenamiento de este navegador.',
+            error: true,
+          },
+    );
+  }
+
+  function handleRemoveKey() {
+    setGoogleKey('');
+    saveGoogleBooksApiKey('');
+    setKeyMessage({ text: 'Clave eliminada de este navegador.', error: false });
   }
 
   return (
@@ -238,6 +269,82 @@ export function SettingsPage() {
             )}
           </div>
         )}
+      </article>
+
+      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+        <div className="flex items-start gap-3">
+          <span
+            className="material-symbols-outlined text-2xl text-primary"
+            aria-hidden="true"
+          >
+            key
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-headline text-xl font-semibold text-on-surface">
+              Google Books
+            </h2>
+            <p className="max-w-2xl text-sm text-on-surface-variant">
+              Sin clave, Google limita las búsquedas anónimas y puede responder
+              con error. Si pegas tu propia clave de la API, BookTime la guarda
+              solo en este navegador y la envía únicamente a Google: nunca forma
+              parte de la aplicación.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-outline-variant pt-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-on-surface">
+              Clave de la API
+            </span>
+            <input
+              type="password"
+              value={googleKey}
+              onChange={(event) => setGoogleKey(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="AIza..."
+              className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 font-mono text-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleSaveKey}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-on-primary transition-colors duration-150 hover:bg-primary-container"
+            >
+              <span
+                className="material-symbols-outlined text-xl"
+                aria-hidden="true"
+              >
+                save
+              </span>
+              Guardar clave
+            </button>
+            <button
+              type="button"
+              onClick={handleRemoveKey}
+              className="inline-flex items-center gap-2 rounded-full border border-outline px-4 py-2.5 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-container"
+            >
+              Quitar clave
+            </button>
+          </div>
+
+          <p className="text-xs text-on-surface-variant">
+            Se guarda en el almacenamiento local de este navegador. Si borras los
+            datos del sitio, se pierde.
+          </p>
+
+          {keyMessage && (
+            <p
+              role={keyMessage.error ? 'alert' : 'status'}
+              className={`text-sm ${keyMessage.error ? 'text-error' : 'text-tertiary'}`}
+            >
+              {keyMessage.text}
+            </p>
+          )}
+        </div>
       </article>
 
       <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">

@@ -1,4 +1,5 @@
 import type { GenreId } from '@/domain/models';
+import { loadGoogleBooksApiKey } from './googleBooksKey';
 
 export interface BookSearchResult {
   key: string;
@@ -178,15 +179,26 @@ async function fetchOpenLibrary(
   }));
 }
 
+export interface GoogleBooksRequestOptions {
+  signal?: AbortSignal;
+  apiKey?: string;
+}
+
 export async function fetchGoogleBooks(
   query: string,
-  signal?: AbortSignal,
+  options: GoogleBooksRequestOptions = {},
 ): Promise<BookSearchResult[]> {
+  const { signal, apiKey = loadGoogleBooksApiKey() } = options;
+
   const params = new URLSearchParams({
     q: query,
     maxResults: String(MAX_RESULTS),
     printType: 'books',
   });
+
+  if (apiKey) {
+    params.set('key', apiKey);
+  }
 
   const response = await fetch(
     `${GOOGLE_BOOKS_ENDPOINT}?${params.toString()}`,
@@ -235,7 +247,7 @@ export async function searchBooksOnline(
   }
 
   try {
-    const secondary = await fetchGoogleBooks(trimmed, signal);
+    const secondary = await fetchGoogleBooks(trimmed, { signal });
     const merged = mergeSearchResults(primary, secondary);
     if (merged.length > 0) return merged;
   } catch (error) {

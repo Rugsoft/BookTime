@@ -168,7 +168,9 @@ describe('mergeSearchResults', () => {
 });
 
 describe('fetchGoogleBooks', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('queries the volumes endpoint and maps the results', async () => {
     const fetchMock = stubFetch(() =>
@@ -218,9 +220,32 @@ describe('fetchGoogleBooks', () => {
     const fetchMock = stubFetch(() => jsonResponse({ items: [] }));
     const controller = new AbortController();
 
-    await fetchGoogleBooks('dune', controller.signal);
+    await fetchGoogleBooks('dune', { signal: controller.signal });
 
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal);
+  });
+
+  it('sends the key as a query param when one is provided', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ items: [] }));
+
+    await fetchGoogleBooks('dune', { apiKey: 'AIzaSyTest' });
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.get('key')).toBe('AIzaSyTest');
+  });
+
+  it('reads the key stored on the device by default', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => 'AIzaStored',
+      setItem() {},
+      removeItem() {},
+    });
+    const fetchMock = stubFetch(() => jsonResponse({ items: [] }));
+
+    await fetchGoogleBooks('dune');
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.get('key')).toBe('AIzaStored');
   });
 });
 
