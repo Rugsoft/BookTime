@@ -31,7 +31,7 @@ Fast, self-contained improvements that immediately elevate daily usability witho
 - [x] Manual reading session entry, edit, and deletion
 - [x] Distraction-free Focus Mode with Screen Wake Lock API
 - [x] Live `document.title` countdown + Web Notification on completion
-- [ ] Google Books API fallback in `src/infrastructure/bookSearch.ts`
+- [x] Google Books API fallback in `src/infrastructure/bookSearch.ts`
 
 ---
 
@@ -72,4 +72,4 @@ Larger features planned once the single-device reading experience is battle-test
 
 ## Next Step
 
-Implement the last remaining **Tier 1** feature, **Google Books API Fallback**, next while keeping the MVP fast and local-first.
+With **Tier 1** complete, start **Tier 2** with **Configurable Reading Days**: let readers pick a per-book or global weekday schedule and update `calculateDailyGoal` to count only active reading days until day X. Keep the app fast and local-first, and keep the planner logic covered by Vitest.
