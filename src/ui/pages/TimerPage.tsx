@@ -33,6 +33,7 @@ import {
   type NotificationPermissionState,
 } from '@/infrastructure/systemNotification';
 import { useFocusModeStore } from '@/state/useFocusModeStore';
+import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
 import { AtmosphereSwitcher } from '@/ui/components/AtmosphereSwitcher';
 import { useScreenWakeLock } from '@/ui/hooks/useScreenWakeLock';
@@ -131,6 +132,8 @@ export function TimerPage() {
   const sessions = useLiveQuery(() => db.sessions.toArray(), [], []);
   const minutesToday = calculateMinutesToday(sessions);
 
+  const activeWeekdays = useReadingScheduleStore((s) => s.activeWeekdays);
+
   const activeBook = useMemo(() => {
     if (readingBooks.length === 0) return null;
     return readingBooks.find((b) => b.id === activeBookId) ?? readingBooks[0];
@@ -151,8 +154,13 @@ export function TimerPage() {
     ) {
       return null;
     }
-    return calculateDailyGoal(activeBook.remainingMinutes, activeBook.targetDate);
-  }, [activeBook]);
+    return calculateDailyGoal(
+      activeBook.remainingMinutes,
+      activeBook.targetDate,
+      new Date(),
+      activeWeekdays,
+    );
+  }, [activeBook, activeWeekdays]);
 
   const plannedTargetSeconds = useMemo(() => {
     if (mode === 'free') return customMinutes * 60;

@@ -46,7 +46,7 @@ Enhancements that sharpen the two pillars that make BookTime distinct: realistic
 | **Subtle Atmospheric Visual Details** | Reinforces genre mood during reading sessions without breaking Stitch's calm editorial legibility. | Add subtle CSS background gradients, corner motifs, or tactile paper grain variants per atmosphere (respecting `prefers-reduced-motion`). |
 
 ### Tier 2 Checklist
-- [ ] Custom reading days-of-week schedule in planner calculations
+- [x] Custom reading days-of-week schedule in planner calculations
 - [ ] Dedicated themes for *Romance*, *Historical*, and *Non-Fiction*
 - [ ] Optional cover-driven accent extraction per book
 - [ ] Subtle editorial background gradients/textures per atmosphere
@@ -72,4 +72,4 @@ Larger features planned once the single-device reading experience is battle-test
 
 ## Next Step
 
-With **Tier 1** complete, start **Tier 2** with **Configurable Reading Days**: let readers pick a per-book or global weekday schedule and update `calculateDailyGoal` to count only active reading days until day X. Keep the app fast and local-first, and keep the planner logic covered by Vitest.
+Continue **Tier 2** with **Dedicated themes for Romance, Historical and Non-Fiction**: those genres still fall back to the Editorial atmosphere, so give them their own palette and typography tokens (`data-atmosphere`) next to Fantasy, Sci-Fi, Mystery and Horror. Keep the Stitch editorial legibility and respect `prefers-reduced-motion`.

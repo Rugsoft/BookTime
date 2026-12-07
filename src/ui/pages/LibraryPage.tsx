@@ -10,6 +10,7 @@ import {
   updateBookPlan,
   updateBookStatus,
 } from '@/infrastructure/readingRepository';
+import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
 
 const TABS: { id: BookStatus; label: string }[] = [
@@ -28,6 +29,7 @@ export function LibraryPage() {
   const navigate = useNavigate();
   const activeBookId = useTimerStore((s) => s.activeBookId);
   const selectBook = useTimerStore((s) => s.selectBook);
+  const activeWeekdays = useReadingScheduleStore((s) => s.activeWeekdays);
 
   const [tab, setTab] = useState<BookStatus>('reading');
   const [editingBookId, setEditingBookId] = useState<string | null>(null);
@@ -157,7 +159,12 @@ export function LibraryPage() {
             const isEditing = editingBookId === book.id;
             const plan =
               book.remainingMinutes !== undefined && book.targetDate
-                ? calculateDailyGoal(book.remainingMinutes, book.targetDate)
+                ? calculateDailyGoal(
+                    book.remainingMinutes,
+                    book.targetDate,
+                    new Date(),
+                    activeWeekdays,
+                  )
                 : null;
 
             return (

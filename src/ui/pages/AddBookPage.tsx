@@ -12,11 +12,13 @@ import {
   type BookSearchResult,
 } from '@/infrastructure/bookSearch';
 import { createBook } from '@/infrastructure/readingRepository';
+import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
 
 export function AddBookPage() {
   const navigate = useNavigate();
   const selectBook = useTimerStore((s) => s.selectBook);
+  const activeWeekdays = useReadingScheduleStore((s) => s.activeWeekdays);
 
   // Online lookup state
   const [query, setQuery] = useState('');
@@ -48,8 +50,13 @@ export function AddBookPage() {
 
   const dailyPreview = useMemo(() => {
     if (totalRemainingMinutes <= 0 || !targetDate) return null;
-    return calculateDailyGoal(totalRemainingMinutes, targetDate);
-  }, [totalRemainingMinutes, targetDate]);
+    return calculateDailyGoal(
+      totalRemainingMinutes,
+      targetDate,
+      new Date(),
+      activeWeekdays,
+    );
+  }, [totalRemainingMinutes, targetDate, activeWeekdays]);
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();

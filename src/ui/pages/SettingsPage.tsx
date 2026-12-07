@@ -12,7 +12,18 @@ import {
 } from '@/infrastructure/googleBooksKey';
 import { isWakeLockSupported } from '@/infrastructure/wakeLock';
 import { useFocusModeStore } from '@/state/useFocusModeStore';
+import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
+
+const WEEKDAYS = [
+  { day: 1, label: 'L', name: 'Lunes' },
+  { day: 2, label: 'M', name: 'Martes' },
+  { day: 3, label: 'X', name: 'Miércoles' },
+  { day: 4, label: 'J', name: 'Jueves' },
+  { day: 5, label: 'V', name: 'Viernes' },
+  { day: 6, label: 'S', name: 'Sábado' },
+  { day: 0, label: 'D', name: 'Domingo' },
+] as const;
 
 interface PendingImport {
   backup: BookTimeBackup;
@@ -37,6 +48,8 @@ export function SettingsPage() {
   const wakeLockSupported = isWakeLockSupported();
   const wakeLockEnabled = useFocusModeStore((s) => s.wakeLockEnabled);
   const setWakeLockEnabled = useFocusModeStore((s) => s.setWakeLockEnabled);
+  const activeWeekdays = useReadingScheduleStore((s) => s.activeWeekdays);
+  const toggleWeekday = useReadingScheduleStore((s) => s.toggleWeekday);
 
   async function handleExport() {
     setBusy(true);
@@ -344,6 +357,62 @@ export function SettingsPage() {
               {keyMessage.text}
             </p>
           )}
+        </div>
+      </article>
+
+      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+        <div className="flex items-start gap-3">
+          <span
+            className="material-symbols-outlined text-2xl text-primary"
+            aria-hidden="true"
+          >
+            calendar_month
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-headline text-xl font-semibold text-on-surface">
+              Días de lectura
+            </h2>
+            <p className="max-w-2xl text-sm text-on-surface-variant">
+              La meta diaria solo reparte el tiempo restante entre estos días.
+              Desactiva los que no leas y el plan se ajusta solo.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-4">
+          {WEEKDAYS.map((weekday) => {
+            const active = activeWeekdays.includes(weekday.day);
+            const isLastActive = active && activeWeekdays.length === 1;
+
+            return (
+              <button
+                key={weekday.day}
+                type="button"
+                aria-pressed={active}
+                aria-label={weekday.name}
+                title={
+                  isLastActive
+                    ? 'Debe quedar al menos un día de lectura'
+                    : weekday.name
+                }
+                disabled={isLastActive}
+                onClick={() => toggleWeekday(weekday.day)}
+                className={`h-10 w-10 rounded-full text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${
+                  active
+                    ? 'bg-tertiary text-on-tertiary'
+                    : 'border border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                {weekday.label}
+              </button>
+            );
+          })}
+
+          <span className="ml-auto text-xs text-on-surface-variant">
+            {activeWeekdays.length === 7
+              ? 'Todos los días'
+              : `${activeWeekdays.length} ${activeWeekdays.length === 1 ? 'día' : 'días'} por semana`}
+          </span>
         </div>
       </article>
 

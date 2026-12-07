@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateDailyGoal,
+  countActiveReadingDays,
   countDaysRemainingInclusive,
   deductReadingSession,
   formatCountdown,
@@ -73,5 +74,62 @@ describe('planner domain logic', () => {
     expect(formatCountdown(65)).toBe('01:05');
     expect(formatCountdown(1800)).toBe('30:00');
     expect(formatCountdown(3661)).toBe('1:01:01');
+  });
+});
+
+describe('configurable reading days', () => {
+  const weekdays = [1, 2, 3, 4, 5]; // Monday to Friday
+
+  it('counts every calendar day when no schedule is configured', () => {
+    expect(countActiveReadingDays('2026-11-20', '2026-11-23')).toBe(4);
+  });
+
+  it('counts only the configured weekdays, inclusively', () => {
+    // Fri 20 to Mon 23: Friday and Monday are active.
+    expect(countActiveReadingDays('2026-11-20', '2026-11-23', weekdays)).toBe(2);
+  });
+
+  it('skips an inactive today and starts at the next active day', () => {
+    // Sat 21 to Mon 23: only Monday counts.
+    expect(countActiveReadingDays('2026-11-21', '2026-11-23', weekdays)).toBe(1);
+  });
+
+  it('supports a weekend-only schedule', () => {
+    // Fri 20 to Mon 23: Saturday and Sunday count.
+    expect(countActiveReadingDays('2026-11-20', '2026-11-23', [0, 6])).toBe(2);
+  });
+
+  it('ignores duplicated and out-of-range weekday values', () => {
+    // Fri 20 to Tue 24 with [Mon, Tue] plus noise.
+    expect(
+      countActiveReadingDays('2026-11-20', '2026-11-24', [1, 1, 9, -1, 2]),
+    ).toBe(2);
+  });
+
+  it('never returns zero when no active day falls before the target', () => {
+    expect(countActiveReadingDays('2026-11-21', '2026-11-22', weekdays)).toBe(1);
+    expect(countActiveReadingDays('2026-11-20', '2026-11-19', weekdays)).toBe(1);
+  });
+
+  it('applies the schedule to the daily goal', () => {
+    const friday = new Date(2026, 10, 20, 9, 0, 0);
+
+    expect(calculateDailyGoal(100, '2026-11-23', friday, weekdays)).toEqual({
+      dailyMinutes: 50,
+      daysRemaining: 2,
+      isOverdue: false,
+      isCompleted: false,
+    });
+  });
+
+  it('keeps a single day for an overdue book with a schedule', () => {
+    const friday = new Date(2026, 10, 20, 9, 0, 0);
+
+    expect(calculateDailyGoal(95, '2026-11-19', friday, weekdays)).toEqual({
+      dailyMinutes: 95,
+      daysRemaining: 1,
+      isOverdue: true,
+      isCompleted: false,
+    });
   });
 });
