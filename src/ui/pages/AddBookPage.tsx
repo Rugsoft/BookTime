@@ -61,6 +61,7 @@ export function AddBookPage() {
 
     setSearching(true);
     setSearchError(null);
+    setResults([]);
     try {
       const found = await searchBooksOnline(query, controller.signal);
       setResults(found);
