@@ -37,17 +37,62 @@ export function countDaysRemainingInclusive(
   return Math.max(1, diffDays + 1);
 }
 
+const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
+
+/** An empty or invalid schedule means "read every day". */
+function resolveActiveWeekdays(
+  activeWeekdays?: readonly number[],
+): ReadonlySet<number> {
+  const valid = (activeWeekdays ?? []).filter(
+    (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+  );
+  return new Set(valid.length > 0 ? valid : ALL_WEEKDAYS);
+}
+
+/**
+ * Counts inclusive days between two local date keys that fall on the
+ * reader's active weekdays (0 = Sunday). Always returns at least 1, so a
+ * goal never divides by zero when the target lands on a rest day.
+ */
+export function countActiveReadingDays(
+  todayKey: string,
+  targetDateKey: string,
+  activeWeekdays?: readonly number[],
+): number {
+  const diffDays = Math.round(
+    (parseDateKeyToUtcMs(targetDateKey) - parseDateKeyToUtcMs(todayKey)) /
+      MS_PER_DAY,
+  );
+  if (!Number.isFinite(diffDays) || diffDays < 0) return 1;
+
+  const active = resolveActiveWeekdays(activeWeekdays);
+  const startMs = parseDateKeyToUtcMs(todayKey);
+
+  let count = 0;
+  for (let offset = 0; offset <= diffDays; offset += 1) {
+    const weekday = new Date(startMs + offset * MS_PER_DAY).getUTCDay();
+    if (active.has(weekday)) count += 1;
+  }
+
+  return Math.max(1, count);
+}
+
 export function calculateDailyGoal(
   remainingMinutes: number,
   targetDate: string,
   today: Date = new Date(),
+  activeWeekdays?: readonly number[],
 ): DailyGoalPlan {
   const todayKey = toLocalDateKey(today);
   const diffDays = Math.round(
     (parseDateKeyToUtcMs(targetDate) - parseDateKeyToUtcMs(todayKey)) /
       MS_PER_DAY,
   );
-  const daysRemaining = Math.max(1, diffDays + 1);
+  const daysRemaining = countActiveReadingDays(
+    todayKey,
+    targetDate,
+    activeWeekdays,
+  );
   const isOverdue = diffDays < 0 && remainingMinutes > 0;
 
   if (remainingMinutes <= 0) {
