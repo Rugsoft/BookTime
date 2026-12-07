@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  fetchGoogleBooks,
   inferGenreFromSubjects,
   mapGoogleVolume,
   mergeSearchResults,
+  searchBooksOnline,
   type BookSearchResult,
 } from './bookSearch';
 
@@ -13,6 +15,35 @@ function result(overrides: Partial<BookSearchResult> = {}): BookSearchResult {
     author: 'Autor',
     genre: 'general',
     ...overrides,
+  };
+}
+
+function jsonResponse(body: unknown, ok = true): Response {
+  return {
+    ok,
+    status: ok ? 200 : 500,
+    json: async () => body,
+  } as unknown as Response;
+}
+
+function stubFetch(
+  handler: (url: string, init?: RequestInit) => Response | Promise<Response>,
+) {
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) =>
+      handler(String(input), init),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function openLibraryDoc(index: number, withCover = true) {
+  return {
+    key: `/works/ol${index}w`,
+    title: `Libro ${index}`,
+    author_name: ['Autora'],
+    subject: ['Fiction'],
+    ...(withCover ? { cover_i: 1000 + index } : {}),
   };
 }
 
@@ -133,5 +164,154 @@ describe('mergeSearchResults', () => {
     );
 
     expect(mergeSearchResults([], many)).toHaveLength(6);
+  });
+});
+
+describe('fetchGoogleBooks', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('queries the volumes endpoint and maps the results', async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({
+        items: [
+          {
+            id: 'g1',
+            volumeInfo: { title: 'Dune', authors: ['Frank Herbert'] },
+          },
+        ],
+      }),
+    );
+
+    const results = await fetchGoogleBooks('dune');
+
+    expect(results).toEqual([
+      {
+        key: 'google:g1',
+        title: 'Dune',
+        author: 'Frank Herbert',
+        genre: 'general',
+      },
+    ]);
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(`${url.origin}${url.pathname}`).toBe(
+      'https://www.googleapis.com/books/v1/volumes',
+    );
+    expect(url.searchParams.get('q')).toBe('dune');
+    expect(url.searchParams.get('maxResults')).toBe('6');
+    expect(url.searchParams.get('printType')).toBe('books');
+  });
+
+  it('returns an empty list when Google sends no items', async () => {
+    stubFetch(() => jsonResponse({}));
+
+    await expect(fetchGoogleBooks('dune')).resolves.toEqual([]);
+  });
+
+  it('throws when Google responds with an error status', async () => {
+    stubFetch(() => jsonResponse({}, false));
+
+    await expect(fetchGoogleBooks('dune')).rejects.toThrow(/Google Books/);
+  });
+
+  it('passes the abort signal to fetch', async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ items: [] }));
+    const controller = new AbortController();
+
+    await fetchGoogleBooks('dune', controller.signal);
+
+    expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal);
+  });
+});
+
+describe('searchBooksOnline', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not call Google when Open Library already returns covers', async () => {
+    const fetchMock = stubFetch((url) =>
+      url.includes('openlibrary.org')
+        ? jsonResponse({ docs: [1, 2, 3, 4].map((index) => openLibraryDoc(index)) })
+        : jsonResponse({ items: [] }),
+    );
+
+    const results = await searchBooksOnline('libro');
+
+    expect(results).toHaveLength(4);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to Google when Open Library has no matches', async () => {
+    stubFetch((url) =>
+      url.includes('openlibrary.org')
+        ? jsonResponse({ docs: [] })
+        : jsonResponse({
+            items: [
+              {
+                id: 'g1',
+                volumeInfo: { title: 'Dune', authors: ['Frank Herbert'] },
+              },
+            ],
+          }),
+    );
+
+    const results = await searchBooksOnline('dune');
+
+    expect(results.map((item) => item.key)).toEqual(['google:g1']);
+  });
+
+  it('asks Google for covers when Open Library results have none', async () => {
+    const fetchMock = stubFetch((url) =>
+      url.includes('openlibrary.org')
+        ? jsonResponse({
+            docs: [1, 2, 3, 4].map((index) => openLibraryDoc(index, false)),
+          })
+        : jsonResponse({
+            items: [{ id: 'g1', volumeInfo: { title: 'Otro libro' } }],
+          }),
+    );
+
+    const results = await searchBooksOnline('libro');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(results.map((item) => item.key)).toEqual([
+      '/works/ol1w',
+      '/works/ol2w',
+      '/works/ol3w',
+      '/works/ol4w',
+      'google:g1',
+    ]);
+  });
+
+  it('keeps Open Library results when Google fails', async () => {
+    stubFetch((url) =>
+      url.includes('openlibrary.org')
+        ? jsonResponse({ docs: [openLibraryDoc(1)] })
+        : jsonResponse({}, false),
+    );
+
+    const results = await searchBooksOnline('libro');
+
+    expect(results.map((item) => item.key)).toEqual(['/works/ol1w']);
+  });
+
+  it('throws when both catalogues fail', async () => {
+    stubFetch(() => jsonResponse({}, false));
+
+    await expect(searchBooksOnline('libro')).rejects.toThrow(
+      /Open Library search failed/,
+    );
+  });
+
+  it('does not swallow an abort from Open Library', async () => {
+    const fetchMock = stubFetch(() => {
+      const error = new Error('The operation was aborted');
+      error.name = 'AbortError';
+      throw error;
+    });
+
+    await expect(searchBooksOnline('libro')).rejects.toThrow(
+      /operation was aborted/,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

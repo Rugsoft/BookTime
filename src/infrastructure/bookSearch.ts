@@ -132,21 +132,30 @@ export function mergeSearchResults(
   return merged;
 }
 
-export async function searchBooksOnline(
+interface GoogleBooksResponse {
+  items?: GoogleVolume[];
+}
+
+const OPEN_LIBRARY_ENDPOINT = 'https://openlibrary.org/search.json';
+const GOOGLE_BOOKS_ENDPOINT = 'https://www.googleapis.com/books/v1/volumes';
+const MIN_RESULTS_WITHOUT_FALLBACK = 3;
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+async function fetchOpenLibrary(
   query: string,
   signal?: AbortSignal,
 ): Promise<BookSearchResult[]> {
-  const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
-
   const params = new URLSearchParams({
-    q: trimmed,
-    limit: '6',
+    q: query,
+    limit: String(MAX_RESULTS),
     fields: 'key,title,author_name,cover_i,subject,first_publish_year',
   });
 
   const response = await fetch(
-    `https://openlibrary.org/search.json?${params.toString()}`,
+    `${OPEN_LIBRARY_ENDPOINT}?${params.toString()}`,
     { signal },
   );
 
@@ -167,4 +176,72 @@ export async function searchBooksOnline(
     genre: inferGenreFromSubjects(doc.subject),
     firstPublishYear: doc.first_publish_year,
   }));
+}
+
+export async function fetchGoogleBooks(
+  query: string,
+  signal?: AbortSignal,
+): Promise<BookSearchResult[]> {
+  const params = new URLSearchParams({
+    q: query,
+    maxResults: String(MAX_RESULTS),
+    printType: 'books',
+  });
+
+  const response = await fetch(
+    `${GOOGLE_BOOKS_ENDPOINT}?${params.toString()}`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Google Books search failed (${response.status})`);
+  }
+
+  const data = (await response.json()) as GoogleBooksResponse;
+
+  return (data.items ?? [])
+    .map((item) => mapGoogleVolume(item))
+    .filter((item): item is BookSearchResult => item !== null);
+}
+
+/**
+ * Searches Open Library and only asks Google Books when the primary
+ * catalogue is thin or cover-less. A Google failure never breaks the
+ * search: the Open Library results are returned as they are.
+ */
+export async function searchBooksOnline(
+  query: string,
+  signal?: AbortSignal,
+): Promise<BookSearchResult[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  let primary: BookSearchResult[] = [];
+  let primaryError: unknown;
+
+  try {
+    primary = await fetchOpenLibrary(trimmed, signal);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    primaryError = error;
+  }
+
+  const needsFallback =
+    primary.length < MIN_RESULTS_WITHOUT_FALLBACK ||
+    !primary.some((item) => item.coverUrl !== undefined);
+
+  if (!primaryError && !needsFallback) {
+    return primary;
+  }
+
+  try {
+    const secondary = await fetchGoogleBooks(trimmed, signal);
+    const merged = mergeSearchResults(primary, secondary);
+    if (merged.length > 0) return merged;
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+  }
+
+  if (primaryError) throw primaryError;
+  return primary;
 }

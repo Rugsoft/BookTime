@@ -70,7 +70,7 @@ export function AddBookPage() {
     } catch (error) {
       if ((error as Error).name !== 'AbortError') {
         setSearchError(
-          'Sin conexión o error al buscar en Open Library. Puedes cargar los datos manualmente.',
+          'Sin conexión o error al buscar en los catálogos. Puedes cargar los datos manualmente.',
         );
       }
     } finally {
