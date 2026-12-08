@@ -34,7 +34,6 @@ goal") hold for the multi-book case the product already supports.
 
 ## Non-goals
 
-- Per-book schedules in the add-book form (see Approaches).
 - Per-book schedules for past sessions, stats or streaks — those stay
   calendar-based; only the plan is affected.
 - Cloud sync or accounts.
@@ -72,13 +71,14 @@ saving. In exchange the add form does not grow a control most books never need,
 and the schedule lives next to the remaining time and target date it belongs
 with.
 
-### B. Per-book override everywhere, including the add form (rejected)
+### B. Per-book override in the add form too (adopted after the editor)
 
-Same model, plus an expandable "Personalizar días de lectura" section in the
-add form and a shared picker in three places. Cost is ~120 lines more and the
-first screen the reader sees grows a third plan control in the common case
-where the global schedule is already right. Deferred: the add form can adopt
-the same picker later without changing the model or the resolver.
+Same model, plus a Global / Personalizado row in the add form using the same
+shared picker. Initially deferred to keep the add form short, then adopted
+once the plan editor shipped: a new book can now be created on its own
+schedule (and the live goal preview uses those days), while books on the
+global schedule still store no field. `createBook` normalizes the list and
+omits it when empty, exactly like `updateBookPlan`.
 
 ### C. Keep the global schedule only (rejected)
 
@@ -89,9 +89,10 @@ gap rather than reopening it.
 
 ## Decision
 
-Approach A. Scope is a per-book override edited where the plan is already
-edited, backed by a pure resolver and an optional model field that survives
-backups.
+Approach A, with B's add-form row added afterwards. Scope is a per-book
+override edited where the plan is already edited — and now also chosen at
+creation time — backed by a pure resolver and an optional model field that
+survives backups.
 
 ## Data model
 
@@ -157,6 +158,8 @@ Días de lectura        [ Usar horario global ]
 - `src/domain/readingDays.test.ts`: normalization (filter, dedupe, sort), and
   the resolver's three branches including invalid overrides and the fully empty
   case.
+- `src/infrastructure/readingRepository.test.ts` also covers `createBook`:
+  normalized schedule, no field by default and invalid days dropped.
 - `src/domain/backup.test.ts`: override read, empty treated as absent, non-list
   and out-of-range rejected, round-trip preserved.
 - `src/infrastructure/readingRepository.test.ts`: `updateBookPlan` stores a
@@ -167,6 +170,5 @@ Días de lectura        [ Usar horario global ]
 
 ## Open questions
 
-None. If the add form later needs the picker, it reuses `WeekdayPicker` and
-passes `readingDays` to `createBook`; neither the model nor the resolver
-changes.
+None. The add form reuses `WeekdayPicker` and passes `readingDays` to
+`createBook`; neither the model nor the resolver changed for it.
