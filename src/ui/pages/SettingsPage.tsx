@@ -275,6 +275,40 @@ export function SettingsPage() {
         )}
       </article>
 
+      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+        <div className="flex items-start gap-3">
+          <span
+            className="material-symbols-outlined text-2xl text-primary"
+            aria-hidden="true"
+          >
+            calendar_month
+          </span>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-headline text-xl font-semibold text-on-surface">
+              Días de lectura
+            </h2>
+            <p className="max-w-2xl text-sm text-on-surface-variant">
+              La meta diaria solo reparte el tiempo restante entre estos días.
+              Desactiva los que no leas y el plan se ajusta solo.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-4">
+          <WeekdayPicker
+            days={activeWeekdays}
+            onToggle={toggleWeekday}
+            requireOne
+          />
+
+          <span className="ml-auto text-xs text-on-surface-variant">
+            {activeWeekdays.length === 7
+              ? 'Todos los días'
+              : `${activeWeekdays.length} ${activeWeekdays.length === 1 ? 'día' : 'días'} por semana`}
+          </span>
+        </div>
+      </article>
+
       <article className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5">
         <div className="flex items-start gap-3">
           <span
@@ -340,40 +374,6 @@ export function SettingsPage() {
               {keyMessage.text}
             </p>
           )}
-        </div>
-      </article>
-
-      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
-        <div className="flex items-start gap-3">
-          <span
-            className="material-symbols-outlined text-2xl text-primary"
-            aria-hidden="true"
-          >
-            calendar_month
-          </span>
-          <div className="flex flex-col gap-1">
-            <h2 className="font-headline text-xl font-semibold text-on-surface">
-              Días de lectura
-            </h2>
-            <p className="max-w-2xl text-sm text-on-surface-variant">
-              La meta diaria solo reparte el tiempo restante entre estos días.
-              Desactiva los que no leas y el plan se ajusta solo.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-4">
-          <WeekdayPicker
-            days={activeWeekdays}
-            onToggle={toggleWeekday}
-            requireOne
-          />
-
-          <span className="ml-auto text-xs text-on-surface-variant">
-            {activeWeekdays.length === 7
-              ? 'Todos los días'
-              : `${activeWeekdays.length} ${activeWeekdays.length === 1 ? 'día' : 'días'} por semana`}
-          </span>
         </div>
       </article>
 
