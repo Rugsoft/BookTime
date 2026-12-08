@@ -4,6 +4,7 @@ import {
 } from '@/domain/manualSession';
 import type { Book, BookStatus, GenreId, SessionMode } from '@/domain/models';
 import { deductReadingSession } from '@/domain/planner';
+import { normalizeReadingDays } from '@/domain/readingDays';
 import { db } from './db';
 
 export interface CreateBookInput {
@@ -39,15 +40,18 @@ export async function updateBookPlan(
   bookId: string,
   remainingMinutes: number | undefined,
   targetDate: string | undefined,
+  readingDays?: number[],
 ): Promise<void> {
   const cleanMinutes =
     remainingMinutes !== undefined && remainingMinutes >= 0
       ? Math.round(remainingMinutes)
       : undefined;
+  const cleanDays = normalizeReadingDays(readingDays ?? []);
 
   await db.books.update(bookId, {
     remainingMinutes: cleanMinutes,
     targetDate: targetDate?.trim() || undefined,
+    readingDays: cleanDays.length > 0 ? cleanDays : undefined,
     ...(cleanMinutes === 0
       ? { status: 'completed' as BookStatus, completedAt: new Date().toISOString() }
       : {}),

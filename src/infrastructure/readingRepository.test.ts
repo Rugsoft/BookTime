@@ -23,6 +23,7 @@ vi.mock('./db', () => ({ db: { sessions, books, transaction } }));
 import {
   addManualSession,
   deleteManualSession,
+  updateBookPlan,
   updateManualSession,
 } from './readingRepository';
 
@@ -151,5 +152,47 @@ describe('manual session repository', () => {
       'Solo se pueden borrar sesiones manuales.',
     );
     expect(sessions.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateBookPlan reading days', () => {
+  it('stores a normalized schedule on the book', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31', [6, 0, 6]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: [0, 6] }),
+    );
+  });
+
+  it('clears the override when no days are given', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31');
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: undefined }),
+    );
+  });
+
+  it('drops invalid days instead of storing a broken schedule', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31', [9, -1]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: undefined }),
+    );
+  });
+
+  it('still stores the plan when the book reaches zero minutes', async () => {
+    await updateBookPlan('book-1', 0, '2026-12-31', [1, 2, 3]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({
+        remainingMinutes: 0,
+        readingDays: [1, 2, 3],
+        status: 'completed',
+      }),
+    );
   });
 });
