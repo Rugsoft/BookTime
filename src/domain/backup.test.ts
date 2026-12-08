@@ -147,3 +147,47 @@ describe('manual sessions in backups', () => {
     ).toEqual([manualSession]);
   });
 });
+
+describe('per-book reading days', () => {
+  it('keeps a book schedule override through a round-trip', () => {
+    const withSchedule: Book = { ...book, readingDays: [0, 6] };
+
+    expect(
+      parseBackup(JSON.stringify({ ...validBackup, books: [withSchedule] }))
+        .books[0].readingDays,
+    ).toEqual([0, 6]);
+  });
+
+  it('sorts and deduplicates the stored schedule', () => {
+    const withSchedule: Book = { ...book, readingDays: [6, 0, 6] };
+
+    expect(
+      parseBackup(JSON.stringify({ ...validBackup, books: [withSchedule] }))
+        .books[0].readingDays,
+    ).toEqual([0, 6]);
+  });
+
+  it('treats an empty schedule as no override', () => {
+    const withEmpty: Book = { ...book, readingDays: [] };
+
+    expect(
+      parseBackup(JSON.stringify({ ...validBackup, books: [withEmpty] })).books[0],
+    ).not.toHaveProperty('readingDays');
+  });
+
+  it('rejects a schedule that is not a list', () => {
+    const bad = { ...book, readingDays: 'weekends' };
+
+    expect(() =>
+      parseBackup(JSON.stringify({ ...validBackup, books: [bad] })),
+    ).toThrow(BackupError);
+  });
+
+  it('rejects a day outside Sunday to Saturday', () => {
+    const bad = { ...book, readingDays: [0, 7] };
+
+    expect(() =>
+      parseBackup(JSON.stringify({ ...validBackup, books: [bad] })),
+    ).toThrow(BackupError);
+  });
+});
