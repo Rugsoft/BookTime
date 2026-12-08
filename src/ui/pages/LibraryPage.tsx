@@ -16,7 +16,10 @@ import {
 } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
-import { WeekdayPicker } from '@/ui/components/WeekdayPicker';
+import {
+  schedulePillClass,
+  WeekdayPicker,
+} from '@/ui/components/WeekdayPicker';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Leyendo' },
@@ -28,14 +31,6 @@ function formatShortSpanishDate(dateKey: string): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-}
-
-function pillClass(active: boolean): string {
-  return `rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 ${
-    active
-      ? 'bg-tertiary text-on-tertiary'
-      : 'border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
-  }`;
 }
 
 export function LibraryPage() {
@@ -310,7 +305,7 @@ export function LibraryPage() {
                         type="button"
                         aria-pressed={editReadingDays === null}
                         onClick={() => setEditReadingDays(null)}
-                        className={pillClass(editReadingDays === null)}
+                        className={schedulePillClass(editReadingDays === null)}
                       >
                         Global
                       </button>
@@ -325,7 +320,7 @@ export function LibraryPage() {
                               [...ALL_READING_DAYS],
                           )
                         }
-                        className={pillClass(editReadingDays !== null)}
+                        className={schedulePillClass(editReadingDays !== null)}
                       >
                         Personalizado
                       </button>

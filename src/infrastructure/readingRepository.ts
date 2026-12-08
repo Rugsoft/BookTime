@@ -14,9 +14,11 @@ export interface CreateBookInput {
   genre: GenreId;
   remainingMinutes?: number;
   targetDate?: string;
+  readingDays?: number[];
 }
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
+  const cleanDays = normalizeReadingDays(input.readingDays ?? []);
   const book: Book = {
     id: crypto.randomUUID(),
     title: input.title.trim(),
@@ -29,6 +31,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
         ? Math.round(input.remainingMinutes)
         : undefined,
     targetDate: input.targetDate?.trim() || undefined,
+    ...(cleanDays.length > 0 ? { readingDays: cleanDays } : {}),
     createdAt: new Date().toISOString(),
   };
 

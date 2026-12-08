@@ -7,6 +7,7 @@ import {
   formatDuration,
   toLocalDateKey,
 } from '@/domain/planner';
+import { ALL_READING_DAYS, resolveReadingDays } from '@/domain/readingDays';
 import {
   searchBooksOnline,
   type BookSearchResult,
@@ -14,6 +15,10 @@ import {
 import { createBook } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
+import {
+  schedulePillClass,
+  WeekdayPicker,
+} from '@/ui/components/WeekdayPicker';
 
 export function AddBookPage() {
   const navigate = useNavigate();
@@ -39,6 +44,7 @@ export function AddBookPage() {
     inTenDays.setDate(inTenDays.getDate() + 10);
     return toLocalDateKey(inTenDays);
   });
+  const [readingDays, setReadingDays] = useState<number[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -54,9 +60,9 @@ export function AddBookPage() {
       totalRemainingMinutes,
       targetDate,
       new Date(),
-      activeWeekdays,
+      resolveReadingDays(readingDays ?? undefined, activeWeekdays),
     );
-  }, [totalRemainingMinutes, targetDate, activeWeekdays]);
+  }, [totalRemainingMinutes, targetDate, activeWeekdays, readingDays]);
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();
@@ -113,6 +119,7 @@ export function AddBookPage() {
         remainingMinutes:
           totalRemainingMinutes > 0 ? totalRemainingMinutes : undefined,
         targetDate: totalRemainingMinutes > 0 ? targetDate : undefined,
+        readingDays: readingDays ?? undefined,
       });
       selectBook(created);
       navigate('/');
@@ -322,6 +329,58 @@ export function AddBookPage() {
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
             />
           </label>
+        </div>
+
+        {/* Reading days for this book */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-5">
+          <span className="text-sm font-medium text-on-surface">
+            Días de lectura
+          </span>
+          <button
+            type="button"
+            aria-pressed={readingDays === null}
+            onClick={() => setReadingDays(null)}
+            className={schedulePillClass(readingDays === null)}
+          >
+            Global
+          </button>
+          <button
+            type="button"
+            aria-pressed={readingDays !== null}
+            onClick={() =>
+              setReadingDays(
+                (current) =>
+                  current ??
+                  resolveReadingDays(undefined, activeWeekdays) ??
+                  [...ALL_READING_DAYS],
+              )
+            }
+            className={schedulePillClass(readingDays !== null)}
+          >
+            Personalizado
+          </button>
+          {readingDays === null ? (
+            <span className="text-xs text-on-surface-variant">
+              {activeWeekdays.length === 7
+                ? 'Todos los días'
+                : `${activeWeekdays.length} días por semana`}
+            </span>
+          ) : (
+            <WeekdayPicker
+              days={readingDays}
+              onToggle={(day) =>
+                setReadingDays((current) => {
+                  const days = current ?? activeWeekdays;
+                  const next = days.includes(day)
+                    ? days.filter((value) => value !== day)
+                    : [...days, day].sort((a, b) => a - b);
+                  return next.length > 0 ? next : current;
+                })
+              }
+              requireOne
+              compact
+            />
+          )}
         </div>
 
         {/* Live daily goal preview */}

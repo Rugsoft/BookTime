@@ -8,6 +8,14 @@ const WEEKDAYS = [
   { day: 0, label: 'D', name: 'Domingo' },
 ] as const;
 
+export function schedulePillClass(active: boolean): string {
+  return `rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 ${
+    active
+      ? 'bg-tertiary text-on-tertiary'
+      : 'border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+  }`;
+}
+
 interface WeekdayPickerProps {
   days: readonly number[];
   onToggle: (day: number) => void;
