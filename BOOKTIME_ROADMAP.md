@@ -47,6 +47,7 @@ Enhancements that sharpen the two pillars that make BookTime distinct: realistic
 
 ### Tier 2 Checklist
 - [x] Custom reading days-of-week schedule in planner calculations
+- [x] Per-book schedule override for readers with different rhythms
 - [ ] Dedicated themes for *Romance*, *Historical*, and *Non-Fiction*
 - [ ] Optional cover-driven accent extraction per book
 - [ ] Subtle editorial background gradients/textures per atmosphere

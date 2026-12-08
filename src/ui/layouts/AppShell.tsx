@@ -47,13 +47,13 @@ export function AppShell() {
   }, [location.pathname, focusMode, exitFocusMode]);
 
   return (
-    <div className="flex min-h-screen bg-surface text-on-surface">
+    <div className="flex h-dvh overflow-hidden bg-surface text-on-surface">
       {/* Desktop persistent left rail (Stitch: 256px) */}
       <aside
         className={
           focusMode
             ? 'hidden'
-            : 'hidden min-h-screen w-64 shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-low p-6 lg:flex'
+            : 'hidden h-full w-64 shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-low p-6 lg:flex'
         }
       >
         <div className="flex flex-col gap-8">
@@ -181,23 +181,23 @@ export function AppShell() {
         <main
           className={
             focusMode
-              ? 'mx-auto w-full max-w-2xl flex-1 px-4 pt-6 pb-10'
-              : 'mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 lg:px-8 lg:py-8'
+              ? 'mx-auto w-full max-w-2xl flex-1 overflow-y-auto px-4 pt-6 pb-10'
+              : 'mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-4 pt-6 pb-8 lg:px-8 lg:py-8'
           }
         >
           <Outlet />
         </main>
-      </div>
 
-      {/* Mobile bottom navigation bar */}
-      <nav
-        aria-label="Navegación móvil"
-        className={
-          focusMode
-            ? 'hidden'
-            : 'fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-outline-variant bg-surface-container-low px-2 py-2 lg:hidden'
-        }
-      >
+        {/* Mobile bottom navigation bar: docks below the content instead of
+            floating over it, so no control can end up underneath. */}
+        <nav
+          aria-label="Navegación móvil"
+          className={
+            focusMode
+              ? 'hidden'
+              : 'z-20 flex shrink-0 items-center justify-around border-t border-outline-variant bg-surface-container-low px-2 py-2 lg:hidden'
+          }
+        >
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
@@ -232,7 +232,8 @@ export function AppShell() {
             )}
           </NavLink>
         ))}
-      </nav>
+        </nav>
+      </div>
     </div>
   );
 }

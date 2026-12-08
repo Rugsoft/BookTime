@@ -28,6 +28,8 @@ export interface Book {
   status: BookStatus;
   remainingMinutes?: number;
   targetDate?: string; // ISO date string YYYY-MM-DD
+  /** Override of the global reading schedule; undefined follows it. */
+  readingDays?: number[];
   createdAt: string;
   completedAt?: string;
 }

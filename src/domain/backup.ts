@@ -5,6 +5,7 @@ import type {
   ReadingSession,
   SessionMode,
 } from './models';
+import { normalizeReadingDays } from './readingDays';
 
 export const BACKUP_VERSION = 1;
 
@@ -71,6 +72,31 @@ function optionalMinNumber(
   return value;
 }
 
+function optionalReadingDays(
+  record: UnknownRecord,
+  key: string,
+): number[] | undefined {
+  const value = record[key];
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) {
+    throw new BackupError(`El campo "${key}" debe ser una lista de días.`);
+  }
+
+  for (const day of value) {
+    if (
+      typeof day !== 'number' ||
+      !Number.isInteger(day) ||
+      day < 0 ||
+      day > 6
+    ) {
+      throw new BackupError(`El campo "${key}" tiene un día no válido.`);
+    }
+  }
+
+  const normalized = normalizeReadingDays(value);
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 function parseEnum<T extends string>(
   record: UnknownRecord,
   key: string,
@@ -90,6 +116,7 @@ function parseBook(value: unknown): Book {
   const remainingMinutes = optionalMinNumber(value, 'remainingMinutes', 0);
   const targetDate = optionalString(value, 'targetDate');
   const completedAt = optionalString(value, 'completedAt');
+  const readingDays = optionalReadingDays(value, 'readingDays');
 
   return {
     id: requiredString(value, 'id'),
@@ -101,6 +128,7 @@ function parseBook(value: unknown): Book {
     ...(coverUrl !== undefined ? { coverUrl } : {}),
     ...(remainingMinutes !== undefined ? { remainingMinutes } : {}),
     ...(targetDate !== undefined ? { targetDate } : {}),
+    ...(readingDays !== undefined ? { readingDays } : {}),
     ...(completedAt !== undefined ? { completedAt } : {}),
   };
 }

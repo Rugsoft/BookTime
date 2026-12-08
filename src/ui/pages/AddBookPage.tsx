@@ -7,6 +7,7 @@ import {
   formatDuration,
   toLocalDateKey,
 } from '@/domain/planner';
+import { resolveReadingDays } from '@/domain/readingDays';
 import {
   searchBooksOnline,
   type BookSearchResult,
@@ -14,6 +15,7 @@ import {
 import { createBook } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
+import { ReadingDaysField } from '@/ui/components/ReadingDaysField';
 
 export function AddBookPage() {
   const navigate = useNavigate();
@@ -39,6 +41,7 @@ export function AddBookPage() {
     inTenDays.setDate(inTenDays.getDate() + 10);
     return toLocalDateKey(inTenDays);
   });
+  const [readingDays, setReadingDays] = useState<number[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -54,9 +57,9 @@ export function AddBookPage() {
       totalRemainingMinutes,
       targetDate,
       new Date(),
-      activeWeekdays,
+      resolveReadingDays(readingDays ?? undefined, activeWeekdays),
     );
-  }, [totalRemainingMinutes, targetDate, activeWeekdays]);
+  }, [totalRemainingMinutes, targetDate, activeWeekdays, readingDays]);
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();
@@ -113,6 +116,7 @@ export function AddBookPage() {
         remainingMinutes:
           totalRemainingMinutes > 0 ? totalRemainingMinutes : undefined,
         targetDate: totalRemainingMinutes > 0 ? targetDate : undefined,
+        readingDays: readingDays ?? undefined,
       });
       selectBook(created);
       navigate('/');
@@ -322,6 +326,15 @@ export function AddBookPage() {
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
             />
           </label>
+        </div>
+
+        {/* Reading days for this book */}
+        <div className="border-t border-outline-variant pt-5">
+          <ReadingDaysField
+            value={readingDays}
+            onChange={setReadingDays}
+            globalDays={activeWeekdays}
+          />
         </div>
 
         {/* Live daily goal preview */}

@@ -1,27 +1,12 @@
-const READING_DAYS_PREF_KEY = 'booktime:readingDays';
+import {
+  ALL_READING_DAYS,
+  normalizeReadingDays,
+} from '@/domain/readingDays';
 
-/** 0 = Sunday … 6 = Saturday, matching `Date#getDay()`. */
-export const ALL_READING_DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
+const READING_DAYS_PREF_KEY = 'booktime:readingDays';
 
 function defaultDays(): number[] {
   return [...ALL_READING_DAYS];
-}
-
-function normalizeReadingDays(days: readonly unknown[]): number[] {
-  const unique = new Set<number>();
-
-  for (const day of days) {
-    if (
-      typeof day === 'number' &&
-      Number.isInteger(day) &&
-      day >= 0 &&
-      day <= 6
-    ) {
-      unique.add(day);
-    }
-  }
-
-  return Array.from(unique).sort((a, b) => a - b);
 }
 
 /**

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getGenreMeta } from '@/domain/genres';
 import type { Book, BookStatus } from '@/domain/models';
 import { calculateDailyGoal, formatDuration } from '@/domain/planner';
+import { resolveReadingDays } from '@/domain/readingDays';
 import { db } from '@/infrastructure/db';
 import {
   deleteBook,
@@ -12,6 +13,7 @@ import {
 } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
+import { ReadingDaysField } from '@/ui/components/ReadingDaysField';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Leyendo' },
@@ -36,6 +38,9 @@ export function LibraryPage() {
   const [editHours, setEditHours] = useState('0');
   const [editMinutes, setEditMinutes] = useState('0');
   const [editTargetDate, setEditTargetDate] = useState('');
+  const [editReadingDays, setEditReadingDays] = useState<number[] | null>(
+    null,
+  );
 
   const books = useLiveQuery(
     () => db.books.orderBy('createdAt').reverse().toArray(),
@@ -51,12 +56,18 @@ export function LibraryPage() {
     setEditHours(String(Math.floor(total / 60)));
     setEditMinutes(String(total % 60));
     setEditTargetDate(book.targetDate ?? '');
+    setEditReadingDays(book.readingDays ? [...book.readingDays] : null);
   }
 
   async function saveEdit(bookId: string) {
     const h = Math.max(0, Number.parseInt(editHours || '0', 10) || 0);
     const m = Math.max(0, Number.parseInt(editMinutes || '0', 10) || 0);
-    await updateBookPlan(bookId, h * 60 + m, editTargetDate || undefined);
+    await updateBookPlan(
+      bookId,
+      h * 60 + m,
+      editTargetDate || undefined,
+      editReadingDays ?? undefined,
+    );
     setEditingBookId(null);
   }
 
@@ -157,13 +168,17 @@ export function LibraryPage() {
             const genreMeta = getGenreMeta(book.genre);
             const isActive = activeBookId === book.id;
             const isEditing = editingBookId === book.id;
+            const resolvedDays = resolveReadingDays(
+              book.readingDays,
+              activeWeekdays,
+            );
             const plan =
               book.remainingMinutes !== undefined && book.targetDate
                 ? calculateDailyGoal(
                     book.remainingMinutes,
                     book.targetDate,
                     new Date(),
-                    activeWeekdays,
+                    resolvedDays,
                   )
                 : null;
 
@@ -228,7 +243,8 @@ export function LibraryPage() {
                     {plan && book.status === 'reading' && (
                       <div className="flex items-center justify-between">
                         <span className="text-on-surface-variant">
-                          Meta diaria (hasta {formatShortSpanishDate(book.targetDate!)})
+                          Meta diaria (hasta {formatShortSpanishDate(book.targetDate!)}
+                          {book.readingDays ? ', días del libro' : ''})
                         </span>
                         <span
                           className={`font-mono font-semibold tabular-nums ${
@@ -274,6 +290,15 @@ export function LibraryPage() {
                         />
                       </label>
                     </div>
+
+                    <div className="border-t border-outline-variant pt-3">
+                      <ReadingDaysField
+                        value={editReadingDays}
+                        onChange={setEditReadingDays}
+                        globalDays={activeWeekdays}
+                      />
+                    </div>
+
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
@@ -302,7 +327,7 @@ export function LibraryPage() {
                         onClick={() => startEditing(book)}
                         className="rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-surface-container"
                       >
-                        Ajustar tiempo
+                        Ajustar plan
                       </button>
                     )}
                     {book.status !== 'completed' ? (

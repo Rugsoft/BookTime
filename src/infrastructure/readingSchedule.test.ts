@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ALL_READING_DAYS } from '@/domain/readingDays';
 import {
-  ALL_READING_DAYS,
   readReadingDaysPreference,
   saveReadingDaysPreference,
 } from './readingSchedule';

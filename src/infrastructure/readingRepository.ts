@@ -4,6 +4,7 @@ import {
 } from '@/domain/manualSession';
 import type { Book, BookStatus, GenreId, SessionMode } from '@/domain/models';
 import { deductReadingSession } from '@/domain/planner';
+import { normalizeReadingDays } from '@/domain/readingDays';
 import { db } from './db';
 
 export interface CreateBookInput {
@@ -13,9 +14,11 @@ export interface CreateBookInput {
   genre: GenreId;
   remainingMinutes?: number;
   targetDate?: string;
+  readingDays?: number[];
 }
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
+  const cleanDays = normalizeReadingDays(input.readingDays ?? []);
   const book: Book = {
     id: crypto.randomUUID(),
     title: input.title.trim(),
@@ -28,6 +31,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
         ? Math.round(input.remainingMinutes)
         : undefined,
     targetDate: input.targetDate?.trim() || undefined,
+    ...(cleanDays.length > 0 ? { readingDays: cleanDays } : {}),
     createdAt: new Date().toISOString(),
   };
 
@@ -39,15 +43,18 @@ export async function updateBookPlan(
   bookId: string,
   remainingMinutes: number | undefined,
   targetDate: string | undefined,
+  readingDays?: number[],
 ): Promise<void> {
   const cleanMinutes =
     remainingMinutes !== undefined && remainingMinutes >= 0
       ? Math.round(remainingMinutes)
       : undefined;
+  const cleanDays = normalizeReadingDays(readingDays ?? []);
 
   await db.books.update(bookId, {
     remainingMinutes: cleanMinutes,
     targetDate: targetDate?.trim() || undefined,
+    readingDays: cleanDays.length > 0 ? cleanDays : undefined,
     ...(cleanMinutes === 0
       ? { status: 'completed' as BookStatus, completedAt: new Date().toISOString() }
       : {}),

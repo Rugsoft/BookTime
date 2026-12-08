@@ -7,7 +7,7 @@ const { sessions, books, transaction } = vi.hoisted(() => ({
     put: vi.fn(),
     delete: vi.fn(),
   },
-  books: { get: vi.fn(), update: vi.fn() },
+  books: { add: vi.fn(), get: vi.fn(), update: vi.fn() },
   transaction: vi.fn(
     async (
       _mode: string,
@@ -22,7 +22,9 @@ vi.mock('./db', () => ({ db: { sessions, books, transaction } }));
 
 import {
   addManualSession,
+  createBook,
   deleteManualSession,
+  updateBookPlan,
   updateManualSession,
 } from './readingRepository';
 
@@ -151,5 +153,79 @@ describe('manual session repository', () => {
       'Solo se pueden borrar sesiones manuales.',
     );
     expect(sessions.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('createBook reading days', () => {
+  it('stores a normalized schedule on a new book', async () => {
+    await createBook({
+      title: 'Dune',
+      author: 'Frank Herbert',
+      genre: 'scifi',
+      readingDays: [6, 0, 6],
+    });
+
+    expect(books.add).toHaveBeenCalledWith(
+      expect.objectContaining({ readingDays: [0, 6] }),
+    );
+  });
+
+  it('creates a book on the global schedule by default', async () => {
+    await createBook({ title: 'Dune', author: 'Frank Herbert', genre: 'scifi' });
+
+    expect(books.add.mock.calls[0][0]).not.toHaveProperty('readingDays');
+  });
+
+  it('drops invalid days instead of storing a broken schedule', async () => {
+    await createBook({
+      title: 'Dune',
+      author: 'Frank Herbert',
+      genre: 'scifi',
+      readingDays: [9, -1],
+    });
+
+    expect(books.add.mock.calls[0][0]).not.toHaveProperty('readingDays');
+  });
+});
+
+describe('updateBookPlan reading days', () => {
+  it('stores a normalized schedule on the book', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31', [6, 0, 6]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: [0, 6] }),
+    );
+  });
+
+  it('clears the override when no days are given', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31');
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: undefined }),
+    );
+  });
+
+  it('drops invalid days instead of storing a broken schedule', async () => {
+    await updateBookPlan('book-1', 120, '2026-12-31', [9, -1]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ readingDays: undefined }),
+    );
+  });
+
+  it('still stores the plan when the book reaches zero minutes', async () => {
+    await updateBookPlan('book-1', 0, '2026-12-31', [1, 2, 3]);
+
+    expect(books.update).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({
+        remainingMinutes: 0,
+        readingDays: [1, 2, 3],
+        status: 'completed',
+      }),
+    );
   });
 });
