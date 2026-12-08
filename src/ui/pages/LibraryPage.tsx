@@ -4,6 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getGenreMeta } from '@/domain/genres';
 import type { Book, BookStatus } from '@/domain/models';
 import { calculateDailyGoal, formatDuration } from '@/domain/planner';
+import {
+  ALL_READING_DAYS,
+  resolveReadingDays,
+} from '@/domain/readingDays';
 import { db } from '@/infrastructure/db';
 import {
   deleteBook,
@@ -12,6 +16,7 @@ import {
 } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
+import { WeekdayPicker } from '@/ui/components/WeekdayPicker';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Leyendo' },
@@ -25,6 +30,14 @@ function formatShortSpanishDate(dateKey: string): string {
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
+function pillClass(active: boolean): string {
+  return `rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 ${
+    active
+      ? 'bg-tertiary text-on-tertiary'
+      : 'border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+  }`;
+}
+
 export function LibraryPage() {
   const navigate = useNavigate();
   const activeBookId = useTimerStore((s) => s.activeBookId);
@@ -36,6 +49,9 @@ export function LibraryPage() {
   const [editHours, setEditHours] = useState('0');
   const [editMinutes, setEditMinutes] = useState('0');
   const [editTargetDate, setEditTargetDate] = useState('');
+  const [editReadingDays, setEditReadingDays] = useState<number[] | null>(
+    null,
+  );
 
   const books = useLiveQuery(
     () => db.books.orderBy('createdAt').reverse().toArray(),
@@ -51,12 +67,18 @@ export function LibraryPage() {
     setEditHours(String(Math.floor(total / 60)));
     setEditMinutes(String(total % 60));
     setEditTargetDate(book.targetDate ?? '');
+    setEditReadingDays(book.readingDays ? [...book.readingDays] : null);
   }
 
   async function saveEdit(bookId: string) {
     const h = Math.max(0, Number.parseInt(editHours || '0', 10) || 0);
     const m = Math.max(0, Number.parseInt(editMinutes || '0', 10) || 0);
-    await updateBookPlan(bookId, h * 60 + m, editTargetDate || undefined);
+    await updateBookPlan(
+      bookId,
+      h * 60 + m,
+      editTargetDate || undefined,
+      editReadingDays ?? undefined,
+    );
     setEditingBookId(null);
   }
 
@@ -157,13 +179,17 @@ export function LibraryPage() {
             const genreMeta = getGenreMeta(book.genre);
             const isActive = activeBookId === book.id;
             const isEditing = editingBookId === book.id;
+            const resolvedDays = resolveReadingDays(
+              book.readingDays,
+              activeWeekdays,
+            );
             const plan =
               book.remainingMinutes !== undefined && book.targetDate
                 ? calculateDailyGoal(
                     book.remainingMinutes,
                     book.targetDate,
                     new Date(),
-                    activeWeekdays,
+                    resolvedDays,
                   )
                 : null;
 
@@ -228,7 +254,8 @@ export function LibraryPage() {
                     {plan && book.status === 'reading' && (
                       <div className="flex items-center justify-between">
                         <span className="text-on-surface-variant">
-                          Meta diaria (hasta {formatShortSpanishDate(book.targetDate!)})
+                          Meta diaria (hasta {formatShortSpanishDate(book.targetDate!)}
+                          {book.readingDays ? ', días del libro' : ''})
                         </span>
                         <span
                           className={`font-mono font-semibold tabular-nums ${
@@ -274,6 +301,58 @@ export function LibraryPage() {
                         />
                       </label>
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-3">
+                      <span className="text-xs text-on-surface-variant">
+                        Días de lectura
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={editReadingDays === null}
+                        onClick={() => setEditReadingDays(null)}
+                        className={pillClass(editReadingDays === null)}
+                      >
+                        Global
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={editReadingDays !== null}
+                        onClick={() =>
+                          setEditReadingDays(
+                            (current) =>
+                              current ??
+                              resolveReadingDays(undefined, activeWeekdays) ??
+                              [...ALL_READING_DAYS],
+                          )
+                        }
+                        className={pillClass(editReadingDays !== null)}
+                      >
+                        Personalizado
+                      </button>
+                      {editReadingDays === null ? (
+                        <span className="text-xs text-on-surface-variant">
+                          {activeWeekdays.length === 7
+                            ? 'Todos los días'
+                            : `${activeWeekdays.length} días por semana`}
+                        </span>
+                      ) : (
+                        <WeekdayPicker
+                          days={editReadingDays}
+                          onToggle={(day) =>
+                            setEditReadingDays((current) => {
+                              const days = current ?? activeWeekdays;
+                              const next = days.includes(day)
+                                ? days.filter((value) => value !== day)
+                                : [...days, day].sort((a, b) => a - b);
+                              return next.length > 0 ? next : current;
+                            })
+                          }
+                          requireOne
+                          compact
+                        />
+                      )}
+                    </div>
+
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
@@ -302,7 +381,7 @@ export function LibraryPage() {
                         onClick={() => startEditing(book)}
                         className="rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-surface-container"
                       >
-                        Ajustar tiempo
+                        Ajustar plan
                       </button>
                     )}
                     {book.status !== 'completed' ? (

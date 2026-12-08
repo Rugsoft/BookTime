@@ -33,6 +33,7 @@ import {
   type NotificationPermissionState,
 } from '@/infrastructure/systemNotification';
 import { useFocusModeStore } from '@/state/useFocusModeStore';
+import { resolveReadingDays } from '@/domain/readingDays';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
 import { AtmosphereSwitcher } from '@/ui/components/AtmosphereSwitcher';
@@ -158,7 +159,7 @@ export function TimerPage() {
       activeBook.remainingMinutes,
       activeBook.targetDate,
       new Date(),
-      activeWeekdays,
+      resolveReadingDays(activeBook.readingDays, activeWeekdays),
     );
   }, [activeBook, activeWeekdays]);
 
