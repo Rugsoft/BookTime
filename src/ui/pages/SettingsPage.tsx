@@ -137,7 +137,7 @@ export function SettingsPage() {
   }
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-5">
       <header>
         <p className="text-xs font-medium uppercase tracking-wider text-on-surface-variant">
           Preferencias de BookTime
@@ -275,7 +275,7 @@ export function SettingsPage() {
         )}
       </article>
 
-      <article className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6">
+      <article className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5">
         <div className="flex items-start gap-3">
           <span
             className="material-symbols-outlined text-2xl text-primary"
@@ -288,26 +288,23 @@ export function SettingsPage() {
               Google Books
             </h2>
             <p className="max-w-2xl text-sm text-on-surface-variant">
-              Sin clave, Google limita las búsquedas anónimas y puede responder
-              con error. Si pegas tu propia clave de la API, BookTime la guarda
-              solo en este navegador y la envía únicamente a Google: nunca forma
-              parte de la aplicación.
+              Sin clave, Google limita las búsquedas anónimas. Tu clave se guarda
+              solo en este navegador y solo se envía a Google; si borras los
+              datos del sitio, se pierde.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-outline-variant pt-4">
+        <div className="flex flex-col gap-3 border-t border-outline-variant pt-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-on-surface">
-              Clave de la API
-            </span>
+            <span className="sr-only">Clave de la API</span>
             <input
               type="password"
               value={googleKey}
               onChange={(event) => setGoogleKey(event.target.value)}
               autoComplete="off"
               spellCheck={false}
-              placeholder="AIza..."
+              placeholder="Clave de la API (AIza...)"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 font-mono text-sm text-on-surface focus:border-primary focus:outline-none"
             />
           </label>
@@ -334,11 +331,6 @@ export function SettingsPage() {
               Quitar clave
             </button>
           </div>
-
-          <p className="text-xs text-on-surface-variant">
-            Se guarda en el almacenamiento local de este navegador. Si borras los
-            datos del sitio, se pierde.
-          </p>
 
           {keyMessage && (
             <p
