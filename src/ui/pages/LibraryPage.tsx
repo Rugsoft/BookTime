@@ -4,10 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getGenreMeta } from '@/domain/genres';
 import type { Book, BookStatus } from '@/domain/models';
 import { calculateDailyGoal, formatDuration } from '@/domain/planner';
-import {
-  ALL_READING_DAYS,
-  resolveReadingDays,
-} from '@/domain/readingDays';
+import { resolveReadingDays } from '@/domain/readingDays';
 import { db } from '@/infrastructure/db';
 import {
   deleteBook,
@@ -16,10 +13,7 @@ import {
 } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
-import {
-  schedulePillClass,
-  WeekdayPicker,
-} from '@/ui/components/WeekdayPicker';
+import { ReadingDaysField } from '@/ui/components/ReadingDaysField';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Leyendo' },
@@ -297,55 +291,12 @@ export function LibraryPage() {
                       </label>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-3">
-                      <span className="text-xs text-on-surface-variant">
-                        Días de lectura
-                      </span>
-                      <button
-                        type="button"
-                        aria-pressed={editReadingDays === null}
-                        onClick={() => setEditReadingDays(null)}
-                        className={schedulePillClass(editReadingDays === null)}
-                      >
-                        Global
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={editReadingDays !== null}
-                        onClick={() =>
-                          setEditReadingDays(
-                            (current) =>
-                              current ??
-                              resolveReadingDays(undefined, activeWeekdays) ??
-                              [...ALL_READING_DAYS],
-                          )
-                        }
-                        className={schedulePillClass(editReadingDays !== null)}
-                      >
-                        Personalizado
-                      </button>
-                      {editReadingDays === null ? (
-                        <span className="text-xs text-on-surface-variant">
-                          {activeWeekdays.length === 7
-                            ? 'Todos los días'
-                            : `${activeWeekdays.length} días por semana`}
-                        </span>
-                      ) : (
-                        <WeekdayPicker
-                          days={editReadingDays}
-                          onToggle={(day) =>
-                            setEditReadingDays((current) => {
-                              const days = current ?? activeWeekdays;
-                              const next = days.includes(day)
-                                ? days.filter((value) => value !== day)
-                                : [...days, day].sort((a, b) => a - b);
-                              return next.length > 0 ? next : current;
-                            })
-                          }
-                          requireOne
-                          compact
-                        />
-                      )}
+                    <div className="border-t border-outline-variant pt-3">
+                      <ReadingDaysField
+                        value={editReadingDays}
+                        onChange={setEditReadingDays}
+                        globalDays={activeWeekdays}
+                      />
                     </div>
 
                     <div className="flex justify-end gap-2">

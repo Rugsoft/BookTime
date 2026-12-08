@@ -7,7 +7,7 @@ import {
   formatDuration,
   toLocalDateKey,
 } from '@/domain/planner';
-import { ALL_READING_DAYS, resolveReadingDays } from '@/domain/readingDays';
+import { resolveReadingDays } from '@/domain/readingDays';
 import {
   searchBooksOnline,
   type BookSearchResult,
@@ -15,10 +15,7 @@ import {
 import { createBook } from '@/infrastructure/readingRepository';
 import { useReadingScheduleStore } from '@/state/useReadingScheduleStore';
 import { useTimerStore } from '@/state/useTimerStore';
-import {
-  schedulePillClass,
-  WeekdayPicker,
-} from '@/ui/components/WeekdayPicker';
+import { ReadingDaysField } from '@/ui/components/ReadingDaysField';
 
 export function AddBookPage() {
   const navigate = useNavigate();
@@ -332,55 +329,12 @@ export function AddBookPage() {
         </div>
 
         {/* Reading days for this book */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-5">
-          <span className="text-sm font-medium text-on-surface">
-            Días de lectura
-          </span>
-          <button
-            type="button"
-            aria-pressed={readingDays === null}
-            onClick={() => setReadingDays(null)}
-            className={schedulePillClass(readingDays === null)}
-          >
-            Global
-          </button>
-          <button
-            type="button"
-            aria-pressed={readingDays !== null}
-            onClick={() =>
-              setReadingDays(
-                (current) =>
-                  current ??
-                  resolveReadingDays(undefined, activeWeekdays) ??
-                  [...ALL_READING_DAYS],
-              )
-            }
-            className={schedulePillClass(readingDays !== null)}
-          >
-            Personalizado
-          </button>
-          {readingDays === null ? (
-            <span className="text-xs text-on-surface-variant">
-              {activeWeekdays.length === 7
-                ? 'Todos los días'
-                : `${activeWeekdays.length} días por semana`}
-            </span>
-          ) : (
-            <WeekdayPicker
-              days={readingDays}
-              onToggle={(day) =>
-                setReadingDays((current) => {
-                  const days = current ?? activeWeekdays;
-                  const next = days.includes(day)
-                    ? days.filter((value) => value !== day)
-                    : [...days, day].sort((a, b) => a - b);
-                  return next.length > 0 ? next : current;
-                })
-              }
-              requireOne
-              compact
-            />
-          )}
+        <div className="border-t border-outline-variant pt-5">
+          <ReadingDaysField
+            value={readingDays}
+            onChange={setReadingDays}
+            globalDays={activeWeekdays}
+          />
         </div>
 
         {/* Live daily goal preview */}
